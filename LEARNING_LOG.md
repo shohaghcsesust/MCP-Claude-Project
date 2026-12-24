@@ -38,7 +38,7 @@
 
 - A client is three layers: `stdio_client()` starts the server process and gives back a
   read/write pair, `ClientSession` speaks the protocol over it, and `initialize()` must
-  come first - the server returns its name and version there.
+  come first — the server returns its name and version there.
 - Both are async context managers, so the nesting matters. Leaving the `async with`
   blocks shuts the server process down.
 - `list_tools()` returns exactly what the server built from the function signatures:
@@ -48,6 +48,6 @@
   `isError=True` and the message in `content`, so the model gets to read the error and
   retry instead of the session dying.
 - `structuredContent["result"]` gives the typed return value, so `list_meetings` comes
-  back as real dicts - no parsing the printed text.
+  back as real dicts — no parsing the printed text.
 - Read ids back from the server instead of hard-coding them; the script then works
   against whatever is already in the data file.
