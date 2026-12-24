@@ -1,6 +1,8 @@
 # Meeting Minutes MCP
 
-An MCP server that stores meeting minutes and tracks action items.
+An MCP server that stores meeting minutes and tracks action items, exposing all
+three MCP primitives: four tools, two resources and one prompt. `client.py` is a
+scripted client that drives every one of them.
 
 Minutes are kept in `minutes.json` next to `server.py`, so they persist between runs.
 
@@ -82,7 +84,7 @@ ValueError: meeting_date must be YYYY-MM-DD, got '22-12-2026'
 
 `client.py` is a scripted MCP client. It launches `server.py` over stdio, initialises
 the session, lists the tools the server advertises, then calls all four in order and
-finishes with one deliberate error.
+finishes with one deliberate error. It then goes on to the T3 resources and prompt.
 
 ```powershell
 uv run python client.py
@@ -118,6 +120,42 @@ error case - add_action on a meeting that does not exist:
 The client reads the new meeting's id out of `list_meetings` rather than hard-coding it,
 so the script works no matter how much is already in `minutes.json`.
 
+## T3: resources and a prompt
+
+`server.py` also exposes two resources and one prompt. Resources are read, not called:
+the client pulls them in as context, so nothing changes on the server.
+
+| Kind | URI | Gives |
+| --- | --- | --- |
+| Direct resource | `minutes://open-actions` | Every action still open or blocked, across all meetings, with OVERDUE flagged |
+| Templated resource | `minutes://meeting/{meeting_id}` | One meeting's full minutes: attendees, decisions, action items |
+| Prompt | `followup_email(meeting_id)` | The follow-up email to attendees after a meeting |
+
+`followup_email` builds its text from the templated resource, so the prompt and the
+resource can never drift apart. It tells the model to lead with anything OVERDUE and
+not to invent anything absent from the minutes.
+
+`uv run python client.py` exercises all three after the tool calls:
+
+```
+RESOURCES
+  direct:    minutes://open-actions  - Every action item still open or blocked, across all meetings.
+  templated: minutes://meeting/{meeting_id}  - The full minutes of a single meeting, by id.
+
+reading minutes://open-actions:
+    Open action items
+
+    Test Meeting Minutes (2026-12-22)
+      [open] Check the mongoDB issue - Md. Ahsan Kabir, due 2026-12-31
+
+PROMPT
+  followup_email(meeting_id) - Draft the follow-up email that goes to attendees after a meeting.
+
+running followup_email(meeting_id=6):
+  role: user
+    Write the follow-up email for the meeting below. ...
+```
+
 ## Running it
 
 From the project folder:
@@ -128,7 +166,9 @@ From the project folder:
 uv run mcp dev server.py
 ```
 
-Opens the MCP Inspector in a browser (needs Node/npx) where each tool can be called by hand.
+Opens the MCP Inspector in a browser (needs Node/npx). The Tools tab calls each tool by
+hand, the Resources tab reads `minutes://open-actions` and `minutes://meeting/{meeting_id}`,
+and the Prompts tab runs `followup_email`.
 
 ### Plain stdio run (check it starts)
 

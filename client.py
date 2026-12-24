@@ -22,6 +22,13 @@ def show(result) -> None:
         print(f"  [{label}] {text}")
 
 
+def indent(result) -> None:
+    """Print the text of a resource read."""
+    for block in result.contents:
+        for line in block.text.splitlines():
+            print(f"    {line}")
+
+
 async def main() -> None:
     async with stdio_client(SERVER) as (read, write):
         async with ClientSession(read, write) as session:
@@ -75,6 +82,39 @@ async def main() -> None:
 
             print("\nerror case - add_action on a meeting that does not exist:")
             show(await session.call_tool("add_action", {"meeting_id": 999, "task": "nope"}))
+
+            print("\n" + "=" * 60)
+            print("RESOURCES")
+            print("=" * 60)
+
+            direct = (await session.list_resources()).resources
+            templated = (await session.list_resource_templates()).resourceTemplates
+            for res in direct:
+                print(f"  direct:    {res.uri}  - {res.description}")
+            for tpl in templated:
+                print(f"  templated: {tpl.uriTemplate}  - {tpl.description}")
+
+            print("\nreading minutes://open-actions:")
+            indent(await session.read_resource("minutes://open-actions"))
+
+            print(f"\nreading minutes://meeting/{meeting_id}:")
+            indent(await session.read_resource(f"minutes://meeting/{meeting_id}"))
+
+            print("\n" + "=" * 60)
+            print("PROMPT")
+            print("=" * 60)
+
+            prompts = (await session.list_prompts()).prompts
+            for prompt in prompts:
+                args = ", ".join(a.name for a in prompt.arguments or [])
+                print(f"  {prompt.name}({args}) - {prompt.description}")
+
+            print(f"\nrunning followup_email(meeting_id={meeting_id}):")
+            result = await session.get_prompt("followup_email", {"meeting_id": str(meeting_id)})
+            for message in result.messages:
+                print(f"  role: {message.role}")
+                for line in message.content.text.splitlines():
+                    print(f"    {line}")
 
 
 if __name__ == "__main__":

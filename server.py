@@ -99,5 +99,64 @@ def update_action_status(meeting_id: int, action_id: int, status: str) -> str:
     raise ValueError(f"meeting {meeting_id} has no action with id {action_id}")
 
 
+def format_action(action):
+    owner = action["owner"] or "unassigned"
+    due = action["due_date"] or "no due date"
+    overdue = (
+        action["status"] == "open"
+        and action["due_date"]
+        and date.fromisoformat(action["due_date"]) < date.today()
+    )
+    flag = "  OVERDUE" if overdue else ""
+    return f"[{action['status']}] {action['task']} - {owner}, due {due}{flag}"
+
+
+@mcp.resource("minutes://open-actions", mime_type="text/plain")
+def open_actions() -> str:
+    """Every action item still open or blocked, across all meetings."""
+    lines = []
+    for meeting in load():
+        pending = [a for a in meeting["actions"] if a["status"] != "done"]
+        if not pending:
+            continue
+        lines.append(f"{meeting['title']} ({meeting['date']})")
+        lines.extend("  " + format_action(a) for a in pending)
+    if not lines:
+        return "No open action items."
+    return "Open action items\n\n" + "\n".join(lines)
+
+
+@mcp.resource("minutes://meeting/{meeting_id}", mime_type="text/plain")
+def one_meeting(meeting_id: str) -> str:
+    """The full minutes of a single meeting, by id."""
+    meeting = find_meeting(load(), int(meeting_id))
+    lines = [
+        f"{meeting['title']} ({meeting['date']})",
+        f"Attendees: {meeting['attendees'] or 'not recorded'}",
+        "",
+        f"Decisions: {meeting['decisions'] or 'none recorded'}",
+        "",
+        "Action items:",
+    ]
+    if meeting["actions"]:
+        lines.extend("  " + format_action(a) for a in meeting["actions"])
+    else:
+        lines.append("  none")
+    return "\n".join(lines)
+
+
+@mcp.prompt()
+def followup_email(meeting_id: int) -> str:
+    """Draft the follow-up email that goes to attendees after a meeting."""
+    meeting = find_meeting(load(), meeting_id)
+    return (
+        "Write the follow-up email for the meeting below. Address it to the attendees, "
+        "keep it under 150 words, state the decisions in plain sentences, then list each "
+        "action item with its owner and due date. Name anything marked OVERDUE first and "
+        "ask for a new date. Do not invent anything that is not in the minutes.\n\n"
+        + one_meeting(str(meeting["id"]))
+    )
+
+
 if __name__ == "__main__":
     mcp.run()

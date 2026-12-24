@@ -51,3 +51,21 @@
   back as real dicts — no parsing the printed text.
 - Read ids back from the server instead of hard-coding them; the script then works
   against whatever is already in the data file.
+
+## T3: resources and a prompt
+
+- The split finally landed: a tool *does* something and the model decides to call it;
+  a resource is read-only context the client pulls in; a prompt is a reusable
+  instruction the user picks. Same data, three different ways in.
+- Resources have URIs, not argument lists. A direct one is a fixed URI
+  (`minutes://open-actions`); a templated one puts the argument in the URI itself
+  (`minutes://meeting/{meeting_id}`), and the client lists the two separately
+  — `list_resources()` and `list_resource_templates()`.
+- Template arguments arrive as strings, because they come out of a URI. `int()` them
+  before use.
+- The prompt builds its text by calling the resource function, so the email format and
+  the resource format cannot drift apart. Reusing the function beat duplicating it.
+- A prompt is just text with the data already pasted in — no model runs server-side.
+  `get_prompt()` returns messages, and the client is what sends them on.
+- Writing good prompt instructions is the same discipline as writing a good docstring:
+  say the length, the order, and what not to invent.
