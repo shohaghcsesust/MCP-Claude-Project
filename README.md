@@ -1,8 +1,8 @@
 # Meeting Minutes MCP
 
-An MCP server that stores meeting minutes and tracks action items, exposing all
-three MCP primitives: four tools, two resources and one prompt. `client.py` is a
-scripted client that drives every one of them.
+An MCP server that stores meeting minutes, tracks action items and keeps a searchable
+decision log. It exposes all three MCP primitives: seven tools, three resources and
+two prompts. `client.py` is a scripted client that drives every one of them.
 
 Minutes are kept in `minutes.json` next to `server.py`, so they persist between runs.
 
@@ -37,7 +37,9 @@ The client sees that message as a tool error.
 
 ### Worked example
 
-Calling the four tools in order, as you would in the Inspector:
+Calling the four original tools in order, as you would in the Inspector. (The
+`decisions` field below is shown in its T4 shape — T1 wrote it as a plain string,
+and `normalise()` upgrades old files on read.)
 
 1. `add_minutes` with
    `title="Sprint planning"`, `meeting_date="2026-12-22"`,
@@ -60,7 +62,15 @@ Calling the four tools in order, as you would in the Inspector:
     "title": "Sprint planning",
     "date": "2026-12-22",
     "attendees": "Ahsan, Rumi, Tanvir",
-    "decisions": "Ship the MCP demo before the review",
+    "decisions": [
+      {
+        "id": 1,
+        "text": "Ship the MCP demo before the review",
+        "status": "active",
+        "superseded_by": null,
+        "reason": ""
+      }
+    ],
     "actions": [
       {
         "id": 1,
@@ -156,6 +166,74 @@ running followup_email(meeting_id=6):
     Write the follow-up email for the meeting below. ...
 ```
 
+## T4: the decision log
+
+The capstone extends the server to the thing that actually goes wrong on a project:
+nobody can remember what was decided, or whether it still holds.
+
+Decisions used to be one free-text field on a meeting. T4 promotes them to records with
+their own ids, so they can be searched and, crucially, **superseded**. A reversal never
+deletes the earlier decision — it marks it superseded, keeps the reason, and leaves both
+visible in the timeline. That is the whole point of a decision log: being able to see that
+the team changed its mind, when, and why.
+
+| Tool | Does |
+| --- | --- |
+| `record_decision(meeting_id, text)` | Adds one decision to a meeting, returns its `#id` |
+| `search_decisions(keyword, include_superseded)` | Finds decisions by keyword, newest first, each with the meeting it came from |
+| `supersede_decision(decision_id, meeting_id, new_text, reason)` | Records the replacement and marks the old one superseded |
+
+| Resource | Gives |
+| --- | --- |
+| `decisions://timeline` | Every decision in date order, reversals and their reasons shown inline |
+
+| Prompt | Gives |
+| --- | --- |
+| `decision_history(keyword)` | "What did we decide about X, and does it still stand?" |
+
+### Migrating the old data
+
+T1 wrote `decisions` as a plain string. `normalise()` converts any meeting still in that
+shape the first time the file is read, giving each old decision an id, so existing data
+keeps working rather than needing a wipe. Ids are unique across the whole file.
+
+### Guards
+
+`supersede_decision` refuses to supersede a decision twice, and refuses to supersede from
+a meeting that happened *earlier* than the decision it replaces — a decision log that can
+be reordered backwards is worthless as a record.
+
+### The demo
+
+```
+record_decision(7, "Keep the RnD store on MongoDB for now")      -> #8
+supersede_decision(8, 7, "Move the RnD store to PostgreSQL",
+                   reason="MongoDB kept going down in Aton DEV") -> #9 supersedes #8
+
+decisions://timeline
+  2026-12-24  #8 Keep the RnD store on MongoDB for now  SUPERSEDED by #9
+              reversed because: MongoDB kept going down in Aton DEV
+  2026-12-24  #9 Move the RnD store to PostgreSQL
+```
+
+Asked through Claude: *"What did we decide about the RnD store, and has it changed?"*
+
+### Connected to Claude Code
+
+`.mcp.json` in this repo registers the server at project scope, so anyone who clones the
+project gets it:
+
+```powershell
+claude mcp add meeting-minutes --scope project -- uv run python server.py
+```
+
+No path is baked in on purpose: a project-scoped server runs with the project root as
+its working directory, so `uv run python server.py` resolves correctly on any machine
+that clones the repo. Adding `--directory <absolute path>` would pin it to one laptop.
+
+A project-scoped server needs approving once: run `claude` in the project folder and
+accept it, then `/mcp` shows it connected.
+
 ## Running it
 
 From the project folder:
@@ -181,8 +259,9 @@ It waits silently for JSON-RPC on stdin — that is correct, not a hang. Ctrl+C 
 ### Register with Claude Code
 
 ```powershell
-claude mcp add meeting-minutes -- uv --directory "d:\S-BJIT\academy\MCP\MCP-Claude-Project" run python server.py
+claude mcp add meeting-minutes -- uv --directory "<path to this project>" run python server.py
 ```
 
-Then `/mcp` in an interactive session to confirm it connected. The `--directory` flag is
-needed because the client starts the process from its own working directory.
+Then `/mcp` in an interactive session to confirm it connected. A user-scoped server can be
+started from anywhere, so this form does need `--directory`. The project-scoped `.mcp.json`
+above does not, which is why that is the one committed to the repo.

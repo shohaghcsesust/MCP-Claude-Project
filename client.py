@@ -116,6 +116,53 @@ async def main() -> None:
                 for line in message.content.text.splitlines():
                     print(f"    {line}")
 
+            print("\n" + "=" * 60)
+            print("DECISION LOG (T4)")
+            print("=" * 60)
+
+            print("\nrecord_decision:")
+            show(
+                await session.call_tool(
+                    "record_decision",
+                    {"meeting_id": meeting_id, "text": "Keep the RnD store on MongoDB for now"},
+                )
+            )
+
+            hits = (await session.call_tool(
+                "search_decisions", {"keyword": "RnD store"}
+            )).structuredContent["result"]
+            decision_id = hits[0]["id"]
+            print(f"\nsearch_decisions('RnD store'): {len(hits)} hit(s), newest is #{decision_id}")
+
+            print("\nsupersede_decision (the reversal a colleague would recognise):")
+            show(
+                await session.call_tool(
+                    "supersede_decision",
+                    {
+                        "decision_id": decision_id,
+                        "meeting_id": meeting_id,
+                        "new_text": "Move the RnD store to PostgreSQL",
+                        "reason": "MongoDB kept going down in Aton DEV",
+                    },
+                )
+            )
+
+            print("\nsearch_decisions('RnD store') again, active only:")
+            still = (await session.call_tool(
+                "search_decisions", {"keyword": "RnD store", "include_superseded": False}
+            )).structuredContent["result"]
+            for d in still:
+                print(f"    #{d['id']} [{d['status']}] {d['text']}")
+
+            print("\nreading decisions://timeline:")
+            indent(await session.read_resource("decisions://timeline"))
+
+            print("\nrunning decision_history('RnD store'):")
+            result = await session.get_prompt("decision_history", {"keyword": "RnD store"})
+            for message in result.messages:
+                for line in message.content.text.splitlines():
+                    print(f"    {line}")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

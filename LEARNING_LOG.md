@@ -69,3 +69,23 @@
   `get_prompt()` returns messages, and the client is what sends them on.
 - Writing good prompt instructions is the same discipline as writing a good docstring:
   say the length, the order, and what not to invent.
+
+## T4: the decision log
+
+- Picked the capstone from a real annoyance rather than from the course: on a project
+  nobody can remember what was decided or whether it still stands.
+- The design decision I would defend: a reversal does not edit or delete the old
+  decision, it marks it superseded and keeps the reason. An append-only log is the only
+  version a team can trust, and it is what makes `decision_history` worth asking.
+- Changing the data shape mid-project is the part the lessons do not cover. `normalise()`
+  upgrades old string-shaped `decisions` on read, so T1 data keeps working instead of
+  being wiped. Migrate on read, not with a one-off script nobody will run twice.
+- Guards are domain rules, not type checks: refusing to supersede twice, and refusing to
+  supersede from a meeting dated earlier than the decision it replaces. The second one
+  only became obvious once I imagined someone backdating a reversal.
+- `search_decisions` returns the meeting id, title and date with every hit. A tool that
+  returns a bare string makes the model guess the context; returning the provenance lets
+  it cite a date.
+- Registering with `--scope project` writes `.mcp.json` into the repo, so the connection
+  is part of the deliverable rather than something living in my own machine's config.
+  It needs approving once interactively.

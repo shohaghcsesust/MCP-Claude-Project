@@ -8,10 +8,57 @@ mcp = FastMCP("meeting-minutes")
 DATA_FILE = Path(__file__).with_name("minutes.json")
 
 
+def normalise(meetings):
+    """Upgrade old data in place: a meeting's free-text decisions become records.
+
+    T1 stored `decisions` as one string. The decision log needs each decision to have
+    its own id so it can be searched and superseded, so anything still in the old shape
+    is converted the first time it is read. Ids are unique across the whole file.
+    """
+    next_id = 1 + max(
+        (d["id"] for m in meetings if isinstance(m.get("decisions"), list) for d in m["decisions"]),
+        default=0,
+    )
+    for meeting in meetings:
+        text = meeting.get("decisions", "")
+        if isinstance(text, list):
+            continue
+        meeting["decisions"] = []
+        if text.strip():
+            meeting["decisions"].append(new_decision(next_id, text.strip()))
+            next_id += 1
+    return meetings
+
+
+def new_decision(decision_id, text):
+    return {
+        "id": decision_id,
+        "text": text,
+        "status": "active",
+        "superseded_by": None,
+        "reason": "",
+    }
+
+
+def next_decision_id(meetings):
+    return 1 + max(
+        (d["id"] for m in meetings for d in m["decisions"]),
+        default=0,
+    )
+
+
+def find_decision(meetings, decision_id):
+    for meeting in meetings:
+        for decision in meeting["decisions"]:
+            if decision["id"] == decision_id:
+                return meeting, decision
+    raise ValueError(f"no decision with id {decision_id}")
+
+
 def load():
     if not DATA_FILE.exists():
         return []
-    return json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    return normalise(json.loads(DATA_FILE.read_text(encoding="utf-8")))
 
 
 def save(meetings):
@@ -30,13 +77,16 @@ def add_minutes(title: str, meeting_date: str, attendees: str, decisions: str = 
 
     meetings = load()
     meeting_id = len(meetings) + 1
+    recorded = []
+    if decisions.strip():
+        recorded.append(new_decision(next_decision_id(meetings), decisions.strip()))
     meetings.append(
         {
             "id": meeting_id,
             "title": title,
             "date": meeting_date,
             "attendees": attendees,
-            "decisions": decisions,
+            "decisions": recorded,
             "actions": [],
         }
     )
@@ -134,10 +184,13 @@ def one_meeting(meeting_id: str) -> str:
         f"{meeting['title']} ({meeting['date']})",
         f"Attendees: {meeting['attendees'] or 'not recorded'}",
         "",
-        f"Decisions: {meeting['decisions'] or 'none recorded'}",
-        "",
-        "Action items:",
+        "Decisions:",
     ]
+    if meeting["decisions"]:
+        lines.extend("  " + format_decision(d) for d in meeting["decisions"])
+    else:
+        lines.append("  none recorded")
+    lines += ["", "Action items:"]
     if meeting["actions"]:
         lines.extend("  " + format_action(a) for a in meeting["actions"])
     else:
@@ -155,6 +208,131 @@ def followup_email(meeting_id: int) -> str:
         "action item with its owner and due date. Name anything marked OVERDUE first and "
         "ask for a new date. Do not invent anything that is not in the minutes.\n\n"
         + one_meeting(str(meeting["id"]))
+    )
+
+
+def format_decision(decision):
+    mark = "" if decision["status"] == "active" else f"  SUPERSEDED by #{decision['superseded_by']}"
+    return f"#{decision['id']} {decision['text']}{mark}"
+
+
+@mcp.tool()
+def record_decision(meeting_id: int, text: str) -> str:
+    """Record one decision against a meeting, returning its decision id."""
+    if not text.strip():
+        raise ValueError("text must not be empty")
+
+    meetings = load()
+    meeting = find_meeting(meetings, meeting_id)
+    decision = new_decision(next_decision_id(meetings), text.strip())
+    meeting["decisions"].append(decision)
+    save(meetings)
+    return f"Recorded decision #{decision['id']} in meeting {meeting_id}"
+
+
+@mcp.tool()
+def search_decisions(keyword: str = "", include_superseded: bool = True) -> list[dict]:
+    """Find decisions whose text contains a keyword, newest meeting first.
+
+    An empty keyword returns every decision. Each result carries the meeting it was
+    made in, so the answer can be traced back to a date.
+    """
+    needle = keyword.strip().lower()
+    hits = []
+    for meeting in load():
+        for decision in meeting["decisions"]:
+            if needle and needle not in decision["text"].lower():
+                continue
+            if not include_superseded and decision["status"] != "active":
+                continue
+            hits.append(
+                {
+                    **decision,
+                    "meeting_id": meeting["id"],
+                    "meeting_title": meeting["title"],
+                    "meeting_date": meeting["date"],
+                }
+            )
+    hits.sort(key=lambda d: (d["meeting_date"], d["id"]), reverse=True)
+    return hits
+
+
+@mcp.tool()
+def supersede_decision(decision_id: int, meeting_id: int, new_text: str, reason: str = "") -> str:
+    """Replace an earlier decision with a new one taken in a later meeting.
+
+    The old decision is kept and marked superseded - the point of a decision log is
+    that reversals stay visible, so nothing is ever deleted or rewritten.
+    """
+    if not new_text.strip():
+        raise ValueError("new_text must not be empty")
+
+    meetings = load()
+    old_meeting, old = find_decision(meetings, decision_id)
+    if old["status"] == "superseded":
+        raise ValueError(
+            f"decision #{decision_id} is already superseded by #{old['superseded_by']}"
+        )
+    meeting = find_meeting(meetings, meeting_id)
+    if meeting["date"] < old_meeting["date"]:
+        raise ValueError(
+            f"meeting {meeting_id} ({meeting['date']}) is earlier than the decision it "
+            f"supersedes ({old_meeting['date']})"
+        )
+
+    replacement = new_decision(next_decision_id(meetings), new_text.strip())
+    meeting["decisions"].append(replacement)
+    old["status"] = "superseded"
+    old["superseded_by"] = replacement["id"]
+    old["reason"] = reason.strip()
+    save(meetings)
+    return f"Decision #{decision_id} superseded by #{replacement['id']} in meeting {meeting_id}"
+
+
+@mcp.resource("decisions://timeline", mime_type="text/plain")
+def decision_timeline() -> str:
+    """Every decision in date order, showing which ones were later reversed."""
+    rows = []
+    for meeting in load():
+        for decision in meeting["decisions"]:
+            rows.append((meeting["date"], decision, meeting))
+    if not rows:
+        return "No decisions recorded."
+
+    rows.sort(key=lambda r: (r[0], r[1]["id"]))
+    lines = ["Decision timeline", ""]
+    for meeting_date, decision, meeting in rows:
+        lines.append(f"{meeting_date}  {format_decision(decision)}")
+        lines.append(f"            from {meeting['title']} (meeting {meeting['id']})")
+        if decision["reason"]:
+            lines.append(f"            reversed because: {decision['reason']}")
+    return "\n".join(lines)
+
+
+@mcp.prompt()
+def decision_history(keyword: str) -> str:
+    """Ask what was decided about a topic and whether it still stands."""
+    matches = search_decisions(keyword)
+    if not matches:
+        return (
+            f"The decision log contains nothing about '{keyword}'. Say so plainly and "
+            f"suggest the person check the wording, rather than guessing an answer."
+        )
+
+    log = "\n".join(
+        f"#{d['id']} ({d['meeting_date']}, {d['meeting_title']}): {d['text']}"
+        f"{'' if d['status'] == 'active' else f'  [superseded by #' + str(d['superseded_by']) + ']'}"
+        f"{'  reason: ' + d['reason'] if d['reason'] else ''}"
+        for d in matches
+    )
+    return (
+        f"Answer this question from the decision log below: what did we decide about "
+        f"'{keyword}', and does that decision still stand?\n\n"
+        f"State the current position first, in one sentence. Then, only if something was "
+        f"reversed, give the history oldest to newest with dates and the stated reason. "
+        f"Cite decisions by their # id. If the log is ambiguous or contradicts itself, say "
+        f"so instead of smoothing it over. Do not add anything that is not in the log.\n\n"
+        f"{log}"
     )
 
 
