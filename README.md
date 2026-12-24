@@ -78,6 +78,46 @@ An error case — `add_minutes` with `meeting_date="22-12-2026"`:
 ValueError: meeting_date must be YYYY-MM-DD, got '22-12-2026'
 ```
 
+## T2: the client
+
+`client.py` is a scripted MCP client. It launches `server.py` over stdio, initialises
+the session, lists the tools the server advertises, then calls all four in order and
+finishes with one deliberate error.
+
+```powershell
+uv run python client.py
+```
+
+Expected output (the meeting and action ids depend on what is already in
+`minutes.json`; on an empty file the meeting is id 1):
+
+```
+Connected to meeting-minutes 1.30.0
+
+4 tools available:
+  - add_minutes(title, meeting_date, attendees, decisions): Save the minutes of one meeting. ...
+  - list_meetings(): List all saved meetings with their decisions and action items.
+  - add_action(meeting_id, task, owner, due_date): Add an action item to a meeting. ...
+  - update_action_status(meeting_id, action_id, status): Change the status of an action item ...
+
+add_minutes:
+  [ok] Saved meeting 3
+
+list_meetings: 3 meetings, newest id 3
+
+add_action:
+  [ok] Added action 1 to meeting 3
+
+update_action_status:
+  [ok] Action 1 of meeting 3 is now done
+
+error case - add_action on a meeting that does not exist:
+  [error] Error executing tool add_action: no meeting with id 999
+```
+
+The client reads the new meeting's id out of `list_meetings` rather than hard-coding it,
+so the script works no matter how much is already in `minutes.json`.
+
 ## Running it
 
 From the project folder:
