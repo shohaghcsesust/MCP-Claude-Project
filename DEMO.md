@@ -9,7 +9,9 @@ Everything that matters is created live on camera, so nothing has to be taken on
 - [ ] `/mcp` shows it **connected**. If it does not, the demo cannot start.
 - [ ] Font size up. One terminal window, nothing else on screen.
 - [ ] Have `ARCHITECTURE.md` open in a second tab for the closing shot.
-- [ ] Know today's date; you will type it as `YYYY-MM-DD`.
+- [ ] Know today's date **and** a date three to five days back; you will type both as
+      `YYYY-MM-DD`. The first meeting is dated in the past on purpose, so the reversal
+      later reads as a real change of mind rather than two decisions in one sitting.
 - [ ] Test-record 20 seconds and play it back. Check the text is legible.
 
 > **The data file is clean.** It holds two real meetings and nothing from building the
@@ -26,15 +28,22 @@ Everything that matters is created live on camera, so nothing has to be taken on
 
 Show `/mcp` listing **meeting-minutes** as connected. Keep it on screen two seconds.
 
+Say it before anyone asks: the list shows **two** resources, not three. The third,
+`minutes://meeting/{meeting_id}`, is templated — its argument lives in the URI, so a
+client only shows it once something reads it. That is what being templated means, not a
+missing primitive.
+
 ### 0:30 — 1:30 · Tools: write real data
 
 Type into Claude:
 
 ```
-Using the meeting-minutes server, save minutes for today's Aton DEV sync.
-Attendees were me and the backend team. The decision was to keep the RnD
-store on MongoDB for now.
+Using the meeting-minutes server, save minutes for the Aton DEV sync on
+2026-12-26. Attendees were me and the backend team. The decision was to keep
+the RnD store on MongoDB for now.
 ```
+
+Type your own back-date in place of `2026-12-26`.
 
 Say while it runs:
 
@@ -65,9 +74,15 @@ If you have time, show that overdue items are flagged.
 > "Here is the piece I built that is not from the course."
 
 ```
-We have changed our minds. Supersede that decision: we are moving the RnD
+Save minutes for today's Aton DEV sync, same attendees. We have changed our
+minds since last week: supersede the MongoDB decision — we are moving the RnD
 store to PostgreSQL, because MongoDB kept going down in DEV.
 ```
+
+That is two calls, `add_minutes` then `supersede_decision`, and Claude chains them
+itself: it needs today's meeting to exist before the replacement decision can be filed
+against it. The original keeps its own earlier date, the reversal carries today's, so the
+timeline shows the change across two dates.
 
 Then, the line the whole demo exists for:
 
