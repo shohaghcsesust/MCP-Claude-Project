@@ -93,8 +93,9 @@ ValueError: meeting_date must be YYYY-MM-DD, got '22-12-2026'
 ## T2: the client
 
 `client.py` is a scripted MCP client. It launches `server.py` over stdio, initialises
-the session, lists the tools the server advertises, then calls all four in order and
-finishes with one deliberate error. It then goes on to the T3 resources and prompt.
+the session, lists the tools the server advertises, then calls the four T1 tools in order
+and finishes with one deliberate error. It then goes on to the T3 resources and prompt,
+and the T4 decision log, so the listing above shows all seven tools the server now has.
 
 ```powershell
 uv run python client.py
@@ -106,11 +107,14 @@ Expected output (the meeting and action ids depend on what is already in
 ```
 Connected to meeting-minutes 1.30.0
 
-4 tools available:
+7 tools available:
   - add_minutes(title, meeting_date, attendees, decisions): Save the minutes of one meeting. ...
   - list_meetings(): List all saved meetings with their decisions and action items.
   - add_action(meeting_id, task, owner, due_date): Add an action item to a meeting. ...
   - update_action_status(meeting_id, action_id, status): Change the status of an action item ...
+  - record_decision(meeting_id, text): Record one decision against a meeting, returning its decision id.
+  - search_decisions(keyword, include_superseded): Find decisions whose text contains a keyword, ...
+  - supersede_decision(decision_id, meeting_id, new_text, reason): Replace an earlier decision ...
 
 add_minutes:
   [ok] Saved meeting 3
