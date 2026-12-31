@@ -5,6 +5,8 @@ Everything that matters is created live on camera, so nothing has to be taken on
 
 ## Before you record
 
+- [ ] `cp minutes.seed.json minutes.json` — this is the recording state, two meetings
+      and one overdue action. Run it even if the file looks right.
 - [ ] `claude` in the project folder, approve the project-scoped **meeting-minutes** server.
 - [ ] `/mcp` shows it **connected**. If it does not, the demo cannot start.
 - [ ] Font size up. One terminal window, nothing else on screen.
@@ -14,9 +16,11 @@ Everything that matters is created live on camera, so nothing has to be taken on
       later reads as a real change of mind rather than two decisions in one sitting.
 - [ ] Test-record 20 seconds and play it back. Check the text is legible.
 
-> **The data file is clean.** It holds two real meetings and nothing from building the
-> client, so every search returns only those and the records you create on camera.
-> If you re-run `client.py` before recording, clear its test meetings out again first.
+> **The data file is clean.** `minutes.seed.json` holds two real meetings and nothing
+> from building the client, so every search returns only those and the records you create
+> on camera. `minutes.json` itself is gitignored — it is live data, it drifts every time
+> you or `client.py` touch it, and the seed is what you copy back over it. Reset from the
+> seed after every take, not just the first.
 
 ## The script
 

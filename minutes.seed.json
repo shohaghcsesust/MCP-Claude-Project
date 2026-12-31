@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "title": "Test Meeting Minutes",
+    "date": "2026-12-22",
+    "attendees": "Md. Ahsan Kabir",
+    "decisions": [
+      {
+        "id": 1,
+        "text": "Check MongodB frequent down issues in Aton DEV",
+        "status": "active",
+        "superseded_by": null,
+        "reason": ""
+      }
+    ],
+    "actions": [
+      {
+        "id": 1,
+        "task": "Check the mongoDB issue",
+        "owner": "Md. Ahsan Kabir",
+        "due_date": "2026-12-24",
+        "status": "open"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "title": "Test Meeting Minutes",
+    "date": "2026-12-22",
+    "attendees": "Md. Ahsan Kabir",
+    "decisions": [
+      {
+        "id": 2,
+        "text": "Proceed the RnD",
+        "status": "active",
+        "superseded_by": null,
+        "reason": ""
+      }
+    ],
+    "actions": []
+  }
+]
