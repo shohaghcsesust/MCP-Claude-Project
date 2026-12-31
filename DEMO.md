@@ -12,14 +12,9 @@ Everything that matters is created live on camera, so nothing has to be taken on
 - [ ] Know today's date; you will type it as `YYYY-MM-DD`.
 - [ ] Test-record 20 seconds and play it back. Check the text is legible.
 
-> **The wording in this script is chosen, not arbitrary.** The data file still holds
-> `Client smoke test` meetings from building the client, including decisions about an
-> "RnD store". The demo therefore talks about the **Aton reporting store** instead, so
-> every search and every answer returns only the records you create on camera. Keep that
-> phrase exactly as written. The script also never dumps the full timeline.
->
-> If a test entry does appear, say what it is in four words — "those are my test runs"
-> — and move on. Do not apologise twice.
+> **The data file is clean.** It holds two real meetings and nothing from building the
+> client, so every search returns only those and the records you create on camera.
+> If you re-run `client.py` before recording, clear its test meetings out again first.
 
 ## The script
 
@@ -37,8 +32,8 @@ Type into Claude:
 
 ```
 Using the meeting-minutes server, save minutes for today's Aton DEV sync.
-Attendees were me and the backend team. The decision was to keep the Aton
-reporting store on MongoDB for now.
+Attendees were me and the backend team. The decision was to keep the RnD
+store on MongoDB for now.
 ```
 
 Say while it runs:
@@ -70,14 +65,14 @@ If you have time, show that overdue items are flagged.
 > "Here is the piece I built that is not from the course."
 
 ```
-We have changed our minds. Supersede that decision: we are moving the Aton
-reporting store to PostgreSQL, because MongoDB kept going down in DEV.
+We have changed our minds. Supersede that decision: we are moving the RnD
+store to PostgreSQL, because MongoDB kept going down in DEV.
 ```
 
 Then, the line the whole demo exists for:
 
 ```
-What have we decided about the Aton reporting store, and does it still stand?
+What have we decided about the RnD store, and does it still stand?
 ```
 
 Say over the answer:
@@ -120,7 +115,6 @@ Stop recording.
 | Claude answers from memory instead of calling a tool | Say "use the meeting-minutes server" in the prompt. Prepared, not flustered. |
 | It calls the wrong tool | Let it. Then say what you expected and ask again precisely. Assessors have seen this. |
 | Server shows disconnected | `/mcp` to reconnect. If it fails, fall back to `uv run python client.py`, which drives every primitive without Claude. Say you are showing the scripted client instead. |
-| A `Client smoke test` entry appears | "Those are my test runs." Move on. |
 | You overrun | Cut the guard demo at 3:45. Never cut the supersede. |
 
 ## Questions to expect
